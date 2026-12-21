@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="TickerReservation.UTtest/TickerReservation.UTtest.csproj" />
+  <Project Path="TickerReservation/TickerReservation.csproj" />
+</Solution>
