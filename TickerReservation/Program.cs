@@ -1,11 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using TickerReservation.Data;
+using TickerReservation.Messages;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
 builder.Services.AddControllers();
+builder.Services.AddSingleton<IMessagePublisher>(sp =>
+    RabbitMqPublisher.CreateAsync("localhost").GetAwaiter().GetResult());
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("Default")));
