@@ -1,6 +1,9 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using TickerReservation.Data;
 using TickerReservation.Messages;
 using TickerReservation.Models;
@@ -21,9 +24,20 @@ namespace TickerReservation.Controllers
             _publisher = publisher;
         }
 
-        [HttpPost]
-        public async Task<ActionResult<BookingResponse>> Book(BookSeatRequest req)
+        public async Task<ActionResult<BookingResponse>> Book(
+     BookSeatRequest req,
+     [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey)
         {
+            if (!string.IsNullOrWhiteSpace(idempotencyKey))
+            {
+                var existing = await _db.IdempotencyRecords.FindAsync(idempotencyKey);
+                if (existing is not null)
+                {
+                    // replay the original response — do NOT create a second booking
+                    return StatusCode(existing.StatusCode,
+                        JsonSerializer.Deserialize<BookingResponse>(existing.ResponseJson));
+                }
+            }
             // 🔒 Start a transaction — the lock lives until commit/rollback.
             await using var tx = await _db.Database.BeginTransactionAsync();
 
@@ -78,6 +92,19 @@ namespace TickerReservation.Controllers
     seat.EventId,
     req.UserId,
     booking.ExpiresAt));
+            var response = new BookingResponse(booking.Id, seat.Id, "Held", booking.ExpiresAt);
+
+            if (!string.IsNullOrWhiteSpace(idempotencyKey))
+            {
+                _db.IdempotencyRecords.Add(new IdempotencyRecord
+                {
+                    Key = idempotencyKey,
+                    RequestHash = ComputeHash(req),
+                    ResponseJson = JsonSerializer.Serialize(response),
+                    StatusCode = 200
+                });
+                await _db.SaveChangesAsync();
+            }
 
             return Ok(new BookingResponse(booking.Id, seat.Id, "Held", booking.ExpiresAt));
 
@@ -86,6 +113,13 @@ namespace TickerReservation.Controllers
         private static bool IsUniqueViolation(DbUpdateException ex) =>
             ex.InnerException is SqlException sql &&
             (sql.Number == 2601 || sql.Number == 2627);
+
+        private static string ComputeHash(BookSeatRequest req)
+        {
+            var json = JsonSerializer.Serialize(req);
+            var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(json));
+            return Convert.ToHexString(bytes);
+        }
     }
 }
     

@@ -13,6 +13,8 @@ namespace TickerReservation.Data
             public DbSet<Event> Events => Set<Event>();
             public DbSet<Seat> Seats => Set<Seat>();
             public DbSet<Booking> Bookings => Set<Booking>();
+            public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
+
 
             protected override void OnModelCreating(ModelBuilder modelBuilder)
             {
@@ -59,7 +61,17 @@ namespace TickerReservation.Data
                      .HasForeignKey(x => x.SeatId)
                      .OnDelete(DeleteBehavior.Restrict); 
                 });
-            }
+
+            // ---------- IdempotencyRecord ----------
+            modelBuilder.Entity<IdempotencyRecord>(e =>
+                {
+                    e.HasKey(x => x.Key);
+                    e.Property(x => x.RequestHash).IsRequired();
+                    e.Property(x => x.ResponseJson).IsRequired();
+                    e.Property(x => x.StatusCode).IsRequired();
+                    e.Property(x => x.CreatedAt).IsRequired();
+                });
         }
+    }
     
 }
