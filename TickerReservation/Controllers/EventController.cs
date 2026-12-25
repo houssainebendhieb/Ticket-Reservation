@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using TickerReservation.Data;
 using TickerReservation.Models;
 using TickerReservation.Models.Dtos;
@@ -13,6 +14,7 @@ namespace TickerReservation.Controllers
         public EventsController(AppDbContext db) => _db = db;
 
         // POST /api/events
+        [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<ActionResult<EventResponse>> Create(CreateEventRequest req)
         {

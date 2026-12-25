@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Cryptography;
@@ -24,7 +25,7 @@ public class BookingsController : ControllerBase
         _db = db;
         _publisher = publisher;
     }
-
+    [Authorize]
     [HttpPost]
     public async Task<ActionResult<BookingResponse>> Book(
         BookSeatRequest req,
