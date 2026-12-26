@@ -47,6 +47,14 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Angular", policy =>
+        policy.WithOrigins("http://localhost:4200")
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials());   
+});
 
 var app = builder.Build();
 
@@ -80,6 +88,7 @@ using (var scope = app.Services.CreateScope())
         db.SaveChanges();
     }
 }
+app.UseCors("Angular");
 
 app.Run();
 public partial class Program { }
