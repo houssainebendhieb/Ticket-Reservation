@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using TickerReservation.Data;
 using TickerReservation.Models;
 using TickerReservation.Models.Dtos;
+using Microsoft.EntityFrameworkCore;
 
 namespace TickerReservation.Controllers
 {
@@ -53,8 +54,8 @@ namespace TickerReservation.Controllers
         public async Task<ActionResult<List<EventResponse>>> List()
         {
             var events = await _db.Events
-                .Select(e => new EventResponse(e.Id, e.Name, e.Venue, e.EventDate, e.Seats.Count)).ToList();
-                
+                .Select(e => new EventResponse(e.Id, e.Name, e.Venue, e.EventDate, e.Seats.Count))
+                .ToListAsync();
             return Ok(events);
         }
     }
