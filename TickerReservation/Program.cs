@@ -63,6 +63,7 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
+app.UseCors("Angular");
 
 app.UseHttpsRedirection();
 
@@ -88,7 +89,6 @@ using (var scope = app.Services.CreateScope())
         db.SaveChanges();
     }
 }
-app.UseCors("Angular");
 
 app.Run();
 public partial class Program { }
