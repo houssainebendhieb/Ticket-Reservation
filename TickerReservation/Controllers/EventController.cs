@@ -48,5 +48,14 @@ namespace TickerReservation.Controllers
 
             return seats.Count == 0 ? NotFound("event not found") : Ok(seats);
         }
+
+        [HttpGet]
+        public async Task<ActionResult<List<EventResponse>>> List()
+        {
+            var events = await _db.Events
+                .Select(e => new EventResponse(e.Id, e.Name, e.Venue, e.EventDate, e.Seats.Count)).ToList();
+                
+            return Ok(events);
+        }
     }
 }
