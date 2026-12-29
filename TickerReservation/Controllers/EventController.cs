@@ -71,13 +71,35 @@ namespace TickerReservation.Controllers
             {
                 _db.Events.Remove(ev);
                 await _db.SaveChangesAsync();
-                return NoContent();   // 204 — standard for a successful delete
+                return NoContent();
             }
             catch (DbUpdateException)
             {
-                // FK Restrict from Booking → the event (via its seats) has bookings → cannot delete
                 return Conflict("event has bookings and cannot be deleted");
             }
         }
+        [Authorize(Roles = "Admin")]
+        [HttpGet("{eventId:guid}/bookings")]
+        public async Task<IActionResult> GetEventBookings(Guid eventId)
+        {
+            var bookings = await _db.Bookings
+                .Where(b => b.EventId == eventId)
+                .Include(b => b.Seat)
+                .OrderBy(b => b.Seat.SeatNumber)
+                .Select(b => new
+                {
+                    BookingId = b.Id,
+                    SeatNumber = b.Seat.SeatNumber,
+                    b.UserId,
+                    Status = b.Status.ToString(),
+                    b.CreatedAt,
+                    b.ExpiresAt
+                })
+                .ToListAsync();
+
+            return Ok(bookings);
+        }
+
+        
     }
 }

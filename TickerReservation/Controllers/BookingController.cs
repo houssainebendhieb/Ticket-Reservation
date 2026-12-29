@@ -110,6 +110,27 @@ public class BookingsController : ControllerBase
         return Ok(response);
     }
 
+    [Authorize]
+    [HttpDelete("{bookingId:guid}")]
+    public async Task<IActionResult> DeleteBooking(Guid bookingId)
+    {
+        var booking = await _db.Bookings
+            .Include(b => b.Seat)
+            .FirstOrDefaultAsync(b => b.Id == bookingId);
+
+        if (booking is null)
+            return NotFound("booking not found");
+
+        // Release the seat
+        booking.Seat.Status = SeatStatus.Available;
+
+        // Remove the booking row entirely
+        _db.Bookings.Remove(booking);
+
+        await _db.SaveChangesAsync();   // both changes saved in ONE transaction
+
+        return NoContent();   // 204
+    }
     private static bool IsUniqueViolation(DbUpdateException ex) =>
         ex.InnerException is SqlException sql &&
         (sql.Number == 2601 || sql.Number == 2627);
