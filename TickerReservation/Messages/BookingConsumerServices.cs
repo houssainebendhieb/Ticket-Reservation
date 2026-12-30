@@ -1,23 +1,28 @@
 ﻿namespace TickerReservation.Messages
 {
     using global::TickerReservation.Data;
+    using MailKit.Security;
     using Microsoft.EntityFrameworkCore;
+    using MimeKit;
     using RabbitMQ.Client;
     using RabbitMQ.Client.Events;
     using System.Text;
     using System.Text.Json;
-
+    using MailKit.Net.Smtp;
+    using MailKit;
 
     public class BookingConsumerService : BackgroundService
     {
         private const string QueueName = "booking.created";
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<BookingConsumerService> _logger;
+        private readonly IDbContextFactory<AppDbContext> _dbFactory;
 
         public BookingConsumerService(
             IServiceScopeFactory scopeFactory,
-            ILogger<BookingConsumerService> logger)
+            ILogger<BookingConsumerService> logger, IDbContextFactory<AppDbContext> db)
         {
+            _dbFactory = db;
             _scopeFactory = scopeFactory;
             _logger = logger;
         }
@@ -85,7 +90,57 @@
             await Task.Delay(Timeout.InfiniteTimeSpan, stoppingToken);
         }
 
-        private async Task ProcessBookingAsync(
+     
+
+private async Task SendConfirmationEmailAsync(BookingCreatedMessage message, CancellationToken ct)
+    {
+            // 1. Load the user by Id (message.UserId is the Guid)
+            if (!Guid.TryParse(message.UserId, out var userGuid))
+            {
+                _logger.LogWarning("Invalid UserId '{UserId}' — cannot send email", message.UserId);
+                return;
+            }
+            using var _db = _dbFactory.CreateDbContext();
+
+            var user = await _db.Users.FindAsync(new object[] { userGuid }, ct);
+            if (user is null)
+            {
+                _logger.LogWarning("User {UserId} not found — cannot send email", message.UserId);
+                return;
+            }
+            var event= await _db.Events.FindAsync(new object[] { message.EventId }, ct);
+            var seat = await _db.Seats.FindAsync(new object[] { message.SeatId }, ct);
+
+        // 2. Build the recipient from the username
+        var toEmail = $"{user.Username}@gmail.com";
+            var email = new MimeMessage();
+        email.From.Add(new MailboxAddress("Ticket Reservation", "your-sender@gmail.com"));
+        email.To.Add(MailboxAddress.Parse(toEmail));
+        email.Subject = "Booking Confirmation";
+
+        email.Body = new TextPart("plain")
+        {
+            Text = $"Hello {user.Username},\n\n" +
+                   $"Your booking has been confirmed.\n" +
+                   $"Booking ID: {message.BookingId}\n" +
+                   $"Event Name: {event.Name}\n" +
+                   $"Seat Number: {seat.Number}\n" +
+                   $"Expires at: {message.ExpiresAt:u}\n\n" +
+                   $"Thank you for using our service."
+        };
+
+        using var client = new SmtpClient();
+           client.CheckCertificateRevocation = false;   // ← add this line
+
+            await client.ConnectAsync("smtp.gmail.com", 587, SecureSocketOptions.StartTls, ct);
+        await client.AuthenticateAsync("bendhiebhoussaine35@gmail.com", "uidz cjvc kxns qxjw", ct);
+        await client.SendAsync(email, ct);
+        await client.DisconnectAsync(true, ct);
+
+        _logger.LogInformation("Confirmation email sent to {Email}", toEmail);
+    }
+
+    private async Task ProcessBookingAsync(
             AppDbContext db,
             BookingCreatedMessage message,
             CancellationToken ct)
@@ -106,6 +161,8 @@
                 await db.SaveChangesAsync(ct);
                 _logger.LogInformation("Booking {BookingId} marked as Paid", message.BookingId);
             }
+            await SendConfirmationEmailAsync(message, ct);
+
         }
     }
 }

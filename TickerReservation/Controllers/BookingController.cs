@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -65,12 +66,13 @@ public class BookingsController : ControllerBase
             await tx.RollbackAsync();
             return Conflict("seat not available");
         }
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;   // ← the Guid from the JWT
 
         var booking = new Booking
         {
             SeatId = seat.Id,
             EventId = seat.EventId,
-            UserId = req.UserId,
+            UserId = userId,
             Status = BookingStatus.Held,
             ExpiresAt = DateTime.UtcNow.AddMinutes(10)
         };
@@ -105,7 +107,7 @@ public class BookingsController : ControllerBase
 
         // 4. Publish after commit — booking is safely saved
         await _publisher.PublishBookingCreatedAsync(new BookingCreatedMessage(
-            booking.Id, seat.Id, seat.EventId, req.UserId, booking.ExpiresAt));
+            booking.Id, seat.Id, seat.EventId, userId, booking.ExpiresAt));
 
         return Ok(response);
     }
